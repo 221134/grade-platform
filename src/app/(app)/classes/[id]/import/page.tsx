@@ -291,7 +291,25 @@ export default function ImportPage() {
               </div>
             </div>
             <div>
-              <Label>成绩文件（.xlsx / .xls / .csv）</Label>
+              <div className="flex items-center justify-between">
+                <Label>成绩文件（.xlsx / .xls / .csv）</Label>
+                <div className="flex gap-3 text-sm">
+                  <a
+                    href="/templates/成绩导入模板.xlsx"
+                    download
+                    className="text-primary hover:underline"
+                  >
+                    下载 xlsx 模板
+                  </a>
+                  <a
+                    href="/templates/成绩导入模板.csv"
+                    download
+                    className="text-primary hover:underline"
+                  >
+                    下载 csv 模板
+                  </a>
+                </div>
+              </div>
               <label className="mt-2 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-10 text-center transition-colors hover:bg-muted/50">
                 <FileUp className="size-8 text-muted-foreground" />
                 <span className="text-sm font-medium">
