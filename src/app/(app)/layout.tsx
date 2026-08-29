@@ -1,11 +1,27 @@
 import { AppShell } from "@/components/app-shell"
+import { createClient } from "@/lib/supabase/server"
+import { getClasses } from "@/lib/supabase/data"
+import { redirect } from "next/navigation"
 
-// 登录后的应用外壳：侧边栏 + 内容区。
-// 登录页将来放在 (auth) 路由组，不带侧边栏
-export default function AppLayout({
+export default async function AppLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  return <AppShell>{children}</AppShell>
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    redirect("/login")
+  }
+
+  const classes = await getClasses()
+
+  return (
+    <AppShell user={user} classes={classes}>
+      {children}
+    </AppShell>
+  )
 }

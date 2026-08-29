@@ -1,14 +1,7 @@
 import { notFound } from "next/navigation"
 import { CompareView } from "@/components/compare-view"
-import {
-  classInfo,
-  exams,
-  students,
-  subjectScores,
-  subjects,
-  totalScore,
-  totalScores,
-} from "@/lib/mock/data"
+import { getClassById, getExams, getScoresForExams, getStudents } from "@/lib/supabase/data"
+import { analyzeExam } from "@/lib/analysis"
 import { basicStats } from "@/lib/stats"
 
 export default async function ComparePage({
@@ -17,43 +10,72 @@ export default async function ComparePage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  if (id !== classInfo.id) notFound()
+  const classRow = await getClassById(id)
+  if (!classRow) notFound()
 
-  const subjectMeans = Object.fromEntries(
-    exams.map((e) => [
-      e.id,
-      subjects.map(
-        (s) =>
-          Number(basicStats(subjectScores(e.id, s.name)).mean.toFixed(1))
-      ),
-    ])
-  )
-  const totals = Object.fromEntries(
-    exams.map((e) => [
-      e.id,
-      Object.fromEntries(students.map((st) => [st.id, totalScore(e.id, st.id)])),
-    ])
-  )
-  const totalMeans = Object.fromEntries(
-    exams.map((e) => [e.id, Number(basicStats(totalScores(e.id)).mean.toFixed(1))])
-  )
+  const [exams, students] = await Promise.all([getExams(id), getStudents(id)])
+  const scores = await getScoresForExams(exams.map((e) => e.id))
+
+  // 按考试分组分析
+  const byExam = new Map<string, ReturnType<typeof analyzeExam>>()
+  for (const exam of exams) {
+    byExam.set(
+      exam.id,
+      analyzeExam(scores.filter((s) => s.exam_id === exam.id))
+    )
+  }
+
+  const allSubjects = [...new Set(scores.map((s) => s.subject))]
+
+  const subjectMeans: Record<string, number[]> = {}
+  const totals: Record<string, Record<string, number>> = {}
+  const totalMeans: Record<string, number> = {}
+
+  for (const exam of exams) {
+    const a = byExam.get(exam.id)!
+    subjectMeans[exam.id] = allSubjects.map(
+      (s) => Number(basicStats(a.subjectScores[s] ?? []).mean.toFixed(1)) || 0
+    )
+    totals[exam.id] = a.studentTotals
+    const all = Object.values(a.studentTotals)
+    totalMeans[exam.id] = all.length
+      ? Number(basicStats(all).mean.toFixed(1))
+      : 0
+  }
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">考试对比</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {classInfo.name} · 勾选 2 次以上考试进行对比
+          {classRow.name} · 勾选 2 次以上考试进行对比
         </p>
       </div>
-      <CompareView
-        exams={exams}
-        subjects={subjects.map((s) => s.name)}
-        subjectMeans={subjectMeans}
-        totals={totals}
-        totalMeans={totalMeans}
-        students={students}
-      />
+      {exams.length < 2 ? (
+        <div className="py-16 text-center">
+          <p className="font-medium">至少需要 2 次考试才能对比</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            先去班级页导入成绩吧
+          </p>
+        </div>
+      ) : (
+        <CompareView
+          exams={exams.map((e) => ({
+            id: e.id,
+            title: e.title,
+            date: e.exam_date ?? "",
+          }))}
+          subjects={allSubjects}
+          subjectMeans={subjectMeans}
+          totals={totals}
+          totalMeans={totalMeans}
+          students={students.map((s) => ({
+            id: s.id,
+            name: s.name,
+            no: s.student_no,
+          }))}
+        />
+      )}
     </div>
   )
 }

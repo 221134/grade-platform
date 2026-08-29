@@ -37,9 +37,24 @@ export async function updateSession(request: NextRequest) {
 
   // 官方提醒：createServerClient 与 auth.getUser() 之间不要插入其他逻辑，
   // 否则用户会被随机登出
-  await supabase.auth.getUser()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
 
-  // TODO(阶段六)：接入登录页后，在这里加「未登录访问主功能页 → 跳转 /login」的重定向
+  const pathname = request.nextUrl.pathname
+  const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/register")
+
+  // 未登录访问主功能页 → 跳登录；已登录访问登录/注册页 → 跳工作台
+  if (!user && !isAuthPage) {
+    const url = request.nextUrl.clone()
+    url.pathname = "/login"
+    return NextResponse.redirect(url)
+  }
+  if (user && isAuthPage) {
+    const url = request.nextUrl.clone()
+    url.pathname = "/"
+    return NextResponse.redirect(url)
+  }
 
   return supabaseResponse
 }

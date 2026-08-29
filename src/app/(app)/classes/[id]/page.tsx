@@ -13,7 +13,14 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { classInfo, exams, students, totalScores } from "@/lib/mock/data"
+import { AddStudentForm } from "@/components/add-student-form"
+import {
+  getClassById,
+  getExams,
+  getScoresForExams,
+  getStudents,
+} from "@/lib/supabase/data"
+import { analyzeExam } from "@/lib/analysis"
 import { basicStats } from "@/lib/stats"
 
 export default async function ClassPage({
@@ -22,15 +29,32 @@ export default async function ClassPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  if (id !== classInfo.id) notFound()
+  const classRow = await getClassById(id)
+  if (!classRow) notFound()
+
+  const [students, exams] = await Promise.all([
+    getStudents(id),
+    getExams(id),
+  ])
+
+  // 每个考试的总分均分（长表聚合）
+  const scores = await getScoresForExams(exams.map((e) => e.id))
+  const means = new Map<string, number>()
+  for (const exam of exams) {
+    const examScores = scores.filter((s) => s.exam_id === exam.id)
+    const totals = Object.values(analyzeExam(examScores).studentTotals)
+    means.set(exam.id, totals.length ? basicStats(totals).mean : 0)
+  }
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-semibold">
-            {classInfo.name}
-            <Badge variant="secondary">{classInfo.grade}</Badge>
+            {classRow.name}
+            {classRow.grade && (
+              <Badge variant="secondary">{classRow.grade}</Badge>
+            )}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {students.length} 名学生 · {exams.length} 次考试
@@ -38,14 +62,16 @@ export default async function ClassPage({
         </div>
         <div className="flex gap-2">
           <Button asChild variant="outline">
-            <Link href={`/classes/${classInfo.id}/compare`}>
+            <Link href={`/classes/${classRow.id}/compare`}>
               <Users2 className="size-4" />
               考试对比
             </Link>
           </Button>
-          <Button disabled title="接入数据库后开放">
-            <ClipboardList className="size-4" />
-            录入成绩
+          <Button asChild>
+            <Link href={`/classes/${classRow.id}/import`}>
+              <ClipboardList className="size-4" />
+              导入成绩
+            </Link>
           </Button>
         </div>
       </div>
@@ -59,68 +85,83 @@ export default async function ClassPage({
         <TabsContent value="exams">
           <Card>
             <CardContent className="pt-6">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>考试</TableHead>
-                    <TableHead>日期</TableHead>
-                    <TableHead>参考人数</TableHead>
-                    <TableHead>总分均分</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {[...exams].reverse().map((exam) => {
-                    const st = basicStats(totalScores(exam.id))
-                    return (
+              {exams.length === 0 ? (
+                <div className="py-14 text-center">
+                  <p className="font-medium">还没有考试记录</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    点击右上角「导入成绩」，上传 Excel 后自动生成考试
+                  </p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>考试</TableHead>
+                      <TableHead>日期</TableHead>
+                      <TableHead>参考人数</TableHead>
+                      <TableHead>总分均分</TableHead>
+                      <TableHead className="text-right">操作</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {[...exams].reverse().map((exam) => (
                       <TableRow key={exam.id}>
                         <TableCell className="font-medium">
                           {exam.title}
                         </TableCell>
-                        <TableCell>{exam.date}</TableCell>
-                        <TableCell>{st.count}</TableCell>
-                        <TableCell>{st.mean.toFixed(1)}</TableCell>
+                        <TableCell>{exam.exam_date ?? "—"}</TableCell>
+                        <TableCell>{students.length}</TableCell>
+                        <TableCell>
+                          {means.get(exam.id) ? means.get(exam.id)!.toFixed(1) : "—"}
+                        </TableCell>
                         <TableCell className="text-right">
                           <Button asChild variant="outline" size="sm">
                             <Link
-                              href={`/classes/${classInfo.id}/exams/${exam.id}`}
+                              href={`/classes/${classRow.id}/exams/${exam.id}`}
                             >
                               查看报告
                             </Link>
                           </Button>
                         </TableCell>
                       </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
 
         <TabsContent value="students">
           <Card>
-            <CardContent className="pt-6">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>学号</TableHead>
-                    <TableHead>姓名</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {students.map((student) => (
-                    <TableRow key={student.id}>
-                      <TableCell className="text-muted-foreground">
-                        {student.no}
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        {student.name}
-                      </TableCell>
+            <CardContent className="space-y-4 pt-6">
+              <AddStudentForm classId={classRow.id} />
+              {students.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  还没有学生，用上面的表单添加，或导入成绩时自动建立学生档案
+                </p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>学号</TableHead>
+                      <TableHead>姓名</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {students.map((student) => (
+                      <TableRow key={student.id}>
+                        <TableCell className="text-muted-foreground">
+                          {student.student_no}
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {student.name}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

@@ -14,16 +14,8 @@ import {
 } from "@/components/ui/table"
 import { SimpleBarChart } from "@/components/charts"
 import { StatCard } from "@/components/stat-card"
-import {
-  classInfo,
-  exams,
-  students,
-  subjectScore,
-  subjectScores,
-  subjects,
-  totalScore,
-  totalScores,
-} from "@/lib/mock/data"
+import { getClassById, getExams, getScoresForExams, getStudents } from "@/lib/supabase/data"
+import { analyzeExam } from "@/lib/analysis"
 import {
   bandDistribution,
   basicStats,
@@ -36,28 +28,55 @@ export default async function ExamReportPage({
 }: {
   params: Promise<{ id: string; examId: string }>
 }) {
-  const { examId } = await params
+  const { id, examId } = await params
+  const classRow = await getClassById(id)
+  if (!classRow) notFound()
+
+  const [exams, students] = await Promise.all([
+    getExams(id),
+    getStudents(id),
+  ])
   const exam = exams.find((e) => e.id === examId)
   if (!exam) notFound()
 
-  const totals = totalScores(exam.id)
-  const totalStats = basicStats(totals)
-  const totalFull = subjects.reduce((sum, s) => sum + s.fullScore, 0)
+  const scores = await getScoresForExams([examId])
+  const analysis = analyzeExam(scores)
+  const { subjects, subjectFull, subjectScores, studentTotals } = analysis
 
-  const subjectRows = subjects.map((sub) => {
-    const vals = subjectScores(exam.id, sub.name)
+  // 无成绩时给出空提示
+  if (subjects.length === 0) {
+    return (
+      <div className="mx-auto max-w-4xl py-16 text-center">
+        <p className="font-medium">这次考试还没有成绩数据</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          请先到班级页导入成绩，或确认考试已关联成绩
+        </p>
+        <Button asChild variant="outline" className="mt-4">
+          <Link href={`/classes/${classRow.id}`}>返回班级</Link>
+        </Button>
+      </div>
+    )
+  }
+
+  const totals = Object.values(studentTotals)
+  const totalStats = basicStats(totals)
+  const totalFull = subjects.reduce((sum, s) => sum + (subjectFull[s] ?? 0), 0)
+
+  const subjectRows = subjects.map((name) => {
+    const vals = subjectScores[name]
     const st = basicStats(vals)
-    const rate = rateStats(vals, sub.fullScore)
-    return { name: sub.name, full: sub.fullScore, ...st, ...rate }
+    const rate = rateStats(vals, subjectFull[name] ?? 100)
+    return { name, full: subjectFull[name] ?? 100, ...st, ...rate }
   })
   const totalRate = rateStats(totals, totalFull)
 
+  const studentById = new Map(students.map((s) => [s.id, s]))
   const ranked = competitionRank(
     students.map((st) => ({
       id: st.id,
       name: st.name,
-      no: st.no,
-      value: totalScore(exam.id, st.id),
+      no: st.student_no,
+      value: studentTotals[st.id] ?? 0,
     }))
   )
 
@@ -66,7 +85,7 @@ export default async function ExamReportPage({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
           <Link
-            href={`/classes/${classInfo.id}`}
+            href={`/classes/${classRow.id}`}
             className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-3.5" />
@@ -74,13 +93,13 @@ export default async function ExamReportPage({
           </Link>
           <h1 className="flex items-center gap-2 text-2xl font-semibold">
             {exam.title}
-            <Badge variant="secondary">{classInfo.name}</Badge>
+            <Badge variant="secondary">{classRow.name}</Badge>
           </h1>
           <p className="text-sm text-muted-foreground">
-            考试日期：{exam.date}
+            考试日期：{exam.exam_date ?? "—"}
           </p>
         </div>
-        <Button variant="outline" disabled title="接入数据库后开放">
+        <Button variant="outline" disabled title="后续版本开放">
           <Download className="size-4" />
           导出报告
         </Button>
@@ -161,10 +180,8 @@ export default async function ExamReportPage({
           <CardContent>
             <SimpleBarChart
               data={subjects.map((s) => ({
-                subject: s.name,
-                均分: Number(
-                  basicStats(subjectScores(exam.id, s.name)).mean.toFixed(1)
-                ),
+                subject: s,
+                均分: Number(basicStats(subjectScores[s]).mean.toFixed(1)),
               }))}
               xKey="subject"
               yKey="均分"
@@ -185,27 +202,33 @@ export default async function ExamReportPage({
                 <TableHead>姓名</TableHead>
                 <TableHead>学号</TableHead>
                 {subjects.map((s) => (
-                  <TableHead key={s.name}>{s.name}</TableHead>
+                  <TableHead key={s}>{s}</TableHead>
                 ))}
                 <TableHead>总分</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {ranked.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="font-medium">{row.rank}</TableCell>
-                  <TableCell>{row.name}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {row.no}
-                  </TableCell>
-                  {subjects.map((s) => (
-                    <TableCell key={s.name}>
-                      {subjectScore(exam.id, row.id, s.name)}
+              {ranked.map((row) => {
+                const st = studentById.get(row.id)
+                return (
+                  <TableRow key={row.id}>
+                    <TableCell className="font-medium">{row.rank}</TableCell>
+                    <TableCell>{st?.name ?? "未知"}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {st?.student_no ?? "—"}
                     </TableCell>
-                  ))}
-                  <TableCell className="font-semibold">{row.value}</TableCell>
-                </TableRow>
-              ))}
+                    {subjects.map((s) => (
+                      <TableCell key={s}>
+                        {scores
+                          .filter((x) => x.student_id === row.id && x.subject === s)
+                          .map((x) => x.score)
+                          .join("") || "—"}
+                      </TableCell>
+                    ))}
+                    <TableCell className="font-semibold">{row.value}</TableCell>
+                  </TableRow>
+                )
+              })}
             </TableBody>
           </Table>
         </CardContent>

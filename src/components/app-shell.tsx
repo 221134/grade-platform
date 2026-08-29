@@ -1,19 +1,48 @@
 "use client"
 
+import { useState } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { BarChart3, LayoutDashboard, LogOut, Users } from "lucide-react"
+import type { User } from "@supabase/supabase-js"
+import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import type { ClassRow } from "@/lib/supabase/data"
 
-// 静态 UI 阶段的写死导航；接入数据库后改为从班级列表动态生成
-const nav = [
-  { href: "/", label: "工作台", icon: LayoutDashboard },
-  { href: "/classes/c1", label: "初三(1)班", icon: Users },
-]
-
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  user,
+  classes,
+  children,
+}: {
+  user: User
+  classes: ClassRow[]
+  children: React.ReactNode
+}) {
   const pathname = usePathname()
+  const router = useRouter()
+  const [loggingOut, setLoggingOut] = useState(false)
+
+  const nav = [
+    { href: "/", label: "工作台", icon: LayoutDashboard },
+    ...classes.map((c) => ({
+      href: `/classes/${c.id}`,
+      label: c.name,
+      icon: Users,
+    })),
+  ]
+
+  async function handleLogout() {
+    setLoggingOut(true)
+    const supabase = createClient()
+    await supabase.auth.signOut()
+    router.push("/login")
+    router.refresh()
+  }
+
+  const displayName =
+    user.email?.split("@")[0] || user.email || "教师"
+  const avatarLetter = (displayName[0] || "师").toUpperCase()
 
   return (
     <div className="flex min-h-dvh">
@@ -45,16 +74,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="border-t p-3">
           <div className="flex items-center gap-2 rounded-md px-2 py-1.5">
-            <div className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-sm font-medium text-primary">
-              王
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-medium text-primary">
+              {avatarLetter}
             </div>
-            <div className="flex-1 text-sm">王老师</div>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm" title={user.email ?? ""}>
+                {displayName}
+              </div>
+            </div>
             <Button
               variant="ghost"
               size="icon"
               aria-label="登出"
-              disabled
-              title="阶段六接入登录后开放"
+              onClick={handleLogout}
+              disabled={loggingOut}
             >
               <LogOut className="size-4" />
             </Button>
