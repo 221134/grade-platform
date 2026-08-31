@@ -7,6 +7,7 @@ import { BarChart3, LayoutDashboard, LogOut, Users } from "lucide-react"
 import type { User } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { cn } from "@/lib/utils"
 import type { ClassRow } from "@/lib/supabase/data"
 
@@ -82,6 +83,7 @@ export function AppShell({
                 {displayName}
               </div>
             </div>
+            <ThemeToggle />
             <Button
               variant="ghost"
               size="icon"

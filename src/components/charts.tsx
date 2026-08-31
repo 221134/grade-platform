@@ -21,6 +21,18 @@ const SERIES_COLORS = [
   "var(--chart-5)",
 ]
 
+// 深浅色模式下 Tooltip 都跟随主题变量
+const TOOLTIP_STYLE = {
+  contentStyle: {
+    backgroundColor: "var(--popover)",
+    border: "1px solid var(--border)",
+    borderRadius: "8px",
+    fontSize: "12px",
+  },
+  labelStyle: { color: "var(--popover-foreground)" },
+  itemStyle: { color: "var(--popover-foreground)" },
+}
+
 type ChartRow = Record<string, string | number>
 
 export function SimpleBarChart({
@@ -40,7 +52,7 @@ export function SimpleBarChart({
         <CartesianGrid strokeDasharray="3 3" vertical={false} />
         <XAxis dataKey={xKey} tickLine={false} fontSize={12} />
         <YAxis tickLine={false} axisLine={false} fontSize={12} width={36} />
-        <Tooltip cursor={{ fill: "var(--muted)" }} />
+        <Tooltip cursor={{ fill: "var(--muted)" }} {...TOOLTIP_STYLE} />
         <Bar
           dataKey={yKey}
           fill="var(--chart-1)"
@@ -69,7 +81,7 @@ export function GroupedBarChart({
         <CartesianGrid strokeDasharray="3 3" vertical={false} />
         <XAxis dataKey={xKey} tickLine={false} fontSize={12} />
         <YAxis tickLine={false} axisLine={false} fontSize={12} width={36} />
-        <Tooltip cursor={{ fill: "var(--muted)" }} />
+        <Tooltip cursor={{ fill: "var(--muted)" }} {...TOOLTIP_STYLE} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
         {series.map((key, i) => (
           <Bar
@@ -102,7 +114,7 @@ export function MultiLineChart({
         <CartesianGrid strokeDasharray="3 3" vertical={false} />
         <XAxis dataKey={xKey} tickLine={false} fontSize={12} />
         <YAxis tickLine={false} axisLine={false} fontSize={12} width={48} />
-        <Tooltip />
+        <Tooltip {...TOOLTIP_STYLE} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
         {series.map((key, i) => (
           <Line
