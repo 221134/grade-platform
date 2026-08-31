@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table"
 import { SimpleBarChart } from "@/components/charts"
 import { StatCard } from "@/components/stat-card"
+import { ExamActions } from "@/components/exam-actions"
 import { getClassById, getExams, getScoresForExams, getStudents } from "@/lib/supabase/data"
 import { analyzeExam } from "@/lib/analysis"
 import {
@@ -99,12 +100,19 @@ export default async function ExamReportPage({
             考试日期：{exam.exam_date ?? "—"}
           </p>
         </div>
-        <Button asChild variant="outline">
-          <a href={`/api/classes/${classRow.id}/exams/${exam.id}/export`}>
-            <Download className="size-4" />
-            导出报告
-          </a>
-        </Button>
+        <div className="flex items-center gap-2">
+          <ExamActions
+            classId={classRow.id}
+            examId={exam.id}
+            title={exam.title}
+          />
+          <Button asChild variant="outline">
+            <a href={`/api/classes/${classRow.id}/exams/${exam.id}/export`}>
+              <Download className="size-4" />
+              导出报告
+            </a>
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-4">

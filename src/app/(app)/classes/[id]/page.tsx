@@ -14,6 +14,9 @@ import {
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { AddStudentForm } from "@/components/add-student-form"
+import { DeleteClassButton } from "@/components/delete-class-button"
+import { DeleteStudentButton } from "@/components/delete-student-button"
+import { ExamActions } from "@/components/exam-actions"
 import {
   getClassById,
   getExams,
@@ -61,6 +64,10 @@ export default async function ClassPage({
           </p>
         </div>
         <div className="flex gap-2">
+          <DeleteClassButton
+            classId={classRow.id}
+            className={classRow.name}
+          />
           <Button asChild variant="outline">
             <Link href={`/classes/${classRow.id}/compare`}>
               <Users2 className="size-4" />
@@ -115,13 +122,20 @@ export default async function ClassPage({
                           {means.get(exam.id) ? means.get(exam.id)!.toFixed(1) : "—"}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button asChild variant="outline" size="sm">
-                            <Link
-                              href={`/classes/${classRow.id}/exams/${exam.id}`}
-                            >
-                              查看报告
-                            </Link>
-                          </Button>
+                          <div className="flex items-center justify-end gap-1">
+                            <Button asChild variant="outline" size="sm">
+                              <Link
+                                href={`/classes/${classRow.id}/exams/${exam.id}`}
+                              >
+                                查看报告
+                              </Link>
+                            </Button>
+                            <ExamActions
+                              classId={classRow.id}
+                              examId={exam.id}
+                              title={exam.title}
+                            />
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -146,6 +160,7 @@ export default async function ClassPage({
                     <TableRow>
                       <TableHead>学号</TableHead>
                       <TableHead>姓名</TableHead>
+                      <TableHead className="text-right">操作</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -161,6 +176,14 @@ export default async function ClassPage({
                         >
                           {student.name}
                         </Link>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end">
+                          <DeleteStudentButton
+                            studentId={student.id}
+                            studentName={student.name}
+                          />
+                        </div>
                       </TableCell>
                       </TableRow>
                     ))}
