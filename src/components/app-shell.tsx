@@ -101,7 +101,11 @@ export function AppShell({
         </Link>
 
         {/* 班级区域 */}
-        <div className="space-y-1 pt-5">
+        <div className="pt-5">
+          <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">
+            班级
+          </p>
+          <div className="space-y-1">
           {classes.map((c) => {
             const active =
               pathname === `/classes/${c.id}` ||
@@ -182,6 +186,7 @@ export function AppShell({
               还没有班级，去工作台创建
             </p>
           )}
+          </div>
         </div>
       </nav>
       <div className="border-t p-3">
