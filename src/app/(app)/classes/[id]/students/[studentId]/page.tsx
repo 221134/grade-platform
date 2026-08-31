@@ -85,8 +85,9 @@ export default async function StudentProfilePage({
     : 0
 
   const chartData = attended.map((p) => {
-    const row: Record<string, string | number> = { exam: p.exam.title }
-    for (const s of classSubjects) row[s] = p.subjectVal[s] ?? 0
+    const row: Record<string, string | number | null> = { exam: p.exam.title }
+    // 缺考科目留空（null），折线在此处断开，而不是画成 0 分
+    for (const s of classSubjects) row[s] = p.subjectVal[s] ?? null
     return row
   })
 

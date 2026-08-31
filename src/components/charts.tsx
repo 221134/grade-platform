@@ -33,7 +33,8 @@ const TOOLTIP_STYLE = {
   itemStyle: { color: "var(--popover-foreground)" },
 }
 
-type ChartRow = Record<string, string | number>
+// 值允许 null：折线图中表示缺考等无数据点（断线，而不是画成 0）
+type ChartRow = Record<string, string | number | null>
 
 export function SimpleBarChart({
   data,

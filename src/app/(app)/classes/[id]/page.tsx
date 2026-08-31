@@ -23,7 +23,7 @@ import {
   getScoresForExams,
   getStudents,
 } from "@/lib/supabase/data"
-import { analyzeExam } from "@/lib/analysis"
+import { analyzeExam, findAbsences } from "@/lib/analysis"
 import { basicStats } from "@/lib/stats"
 
 export default async function ClassPage({
@@ -40,13 +40,21 @@ export default async function ClassPage({
     getExams(id),
   ])
 
-  // 每个考试的总分均分（长表聚合）
+  // 每个考试的总分均分与实考人数（长表聚合；缺考生不计入参考人数）
   const scores = await getScoresForExams(exams.map((e) => e.id))
   const means = new Map<string, number>()
+  const participantCounts = new Map<string, number>()
   for (const exam of exams) {
     const examScores = scores.filter((s) => s.exam_id === exam.id)
     const totals = Object.values(analyzeExam(examScores).studentTotals)
     means.set(exam.id, totals.length ? basicStats(totals).mean : 0)
+    participantCounts.set(
+      exam.id,
+      findAbsences(
+        examScores,
+        students.map((s) => s.id)
+      ).participants.size
+    )
   }
 
   return (
@@ -117,7 +125,7 @@ export default async function ClassPage({
                           {exam.title}
                         </TableCell>
                         <TableCell>{exam.exam_date ?? "—"}</TableCell>
-                        <TableCell>{students.length}</TableCell>
+                        <TableCell>{participantCounts.get(exam.id) ?? 0}</TableCell>
                         <TableCell>
                           {means.get(exam.id) ? means.get(exam.id)!.toFixed(1) : "—"}
                         </TableCell>
