@@ -104,15 +104,15 @@ export default async function DashboardPage() {
               <Link
                 key={exam.id}
                 href={`/classes/${exam.classId}/exams/${exam.id}`}
-                className="flex items-center justify-between rounded-lg border p-3 text-sm transition-colors hover:bg-muted/50"
+                className="block rounded-lg border p-3 text-sm transition-colors hover:bg-muted/50 sm:flex sm:items-center sm:justify-between"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{exam.title}</span>
                   <Badge variant="outline" className="text-muted-foreground">
                     {exam.className}
                   </Badge>
                 </div>
-                <div className="text-muted-foreground">
+                <div className="mt-1 text-muted-foreground sm:mt-0">
                   {exam.exam_date ?? "—"} · 总分均分{" "}
                   {exam.mean ? exam.mean.toFixed(1) : "—"}
                 </div>
