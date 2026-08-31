@@ -27,11 +27,10 @@ export default async function ComparePage({
 
   const allSubjects = [...new Set(scores.map((s) => s.subject))]
 
-  // 各科满分取最近一次含该科目考试的满分（exams 按日期升序，后写覆盖）
-  const subjectFull: Record<string, number> = {}
+  // 各次考试各自的科目满分（不同考试满分可能不同，勾选后在对比页动态显示）
+  const subjectFullByExam: Record<string, Record<string, number>> = {}
   for (const exam of exams) {
-    const a = byExam.get(exam.id)!
-    for (const s of Object.keys(a.subjectFull)) subjectFull[s] = a.subjectFull[s]
+    subjectFullByExam[exam.id] = byExam.get(exam.id)!.subjectFull
   }
 
   const subjectMeans: Record<string, number[]> = {}
@@ -73,7 +72,7 @@ export default async function ComparePage({
             date: e.exam_date ?? "",
           }))}
           subjects={allSubjects}
-          subjectFull={subjectFull}
+          subjectFullByExam={subjectFullByExam}
           subjectMeans={subjectMeans}
           totals={totals}
           totalMeans={totalMeans}

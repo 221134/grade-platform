@@ -38,14 +38,6 @@ export default async function StudentProfilePage({
   const scores = await getScoresForExams(exams.map((e) => e.id))
   const classSubjects = [...new Set(scores.map((s) => s.subject))]
 
-  // 各科满分取最近一次含该科目考试的满分（exams 按日期升序，后写覆盖）
-  const subjectFull: Record<string, number> = {}
-  for (const exam of exams) {
-    for (const x of scores.filter((s) => s.exam_id === exam.id)) {
-      subjectFull[x.subject] = x.full_score
-    }
-  }
-
   // 每次考试：该生各科分、总分、班级排名（竞赛排名法，口径与报告页一致）
   const perExam = exams.map((exam) => {
     const examScores = scores.filter((s) => s.exam_id === exam.id)
@@ -69,6 +61,12 @@ export default async function StudentProfilePage({
     return {
       exam,
       subjectVal,
+      // 这次考试自己设置的各科满分（不同考试满分可能不同）
+      examFull: analysis.subjectFull,
+      totalFull: Object.values(analysis.subjectFull).reduce(
+        (sum, v) => sum + v,
+        0
+      ),
       total: analysis.studentTotals[studentId] ?? null,
       rank: ranked.find((r) => r.id === studentId)?.rank ?? null,
       classSize: students.length,
@@ -150,15 +148,9 @@ export default async function StudentProfilePage({
                 <TableHeader>
                   <TableRow>
                     <TableHead>考试</TableHead>
+                    <TableHead className="w-28">日期</TableHead>
                     {classSubjects.map((s) => (
-                      <TableHead key={s}>
-                        <div className="flex flex-col">
-                          <span>{s}</span>
-                          <span className="text-xs font-normal text-muted-foreground">
-                            满分 {subjectFull[s] ?? "—"}
-                          </span>
-                        </div>
-                      </TableHead>
+                      <TableHead key={s}>{s}</TableHead>
                     ))}
                     <TableHead>总分</TableHead>
                     <TableHead>班级排名</TableHead>
@@ -169,17 +161,19 @@ export default async function StudentProfilePage({
                     <TableRow key={p.exam.id}>
                       <TableCell className="font-medium">
                         {p.exam.title}
-                        <span className="ml-2 text-xs text-muted-foreground">
-                          {p.exam.exam_date ?? ""}
-                        </span>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">
+                        {p.exam.exam_date ?? "—"}
                       </TableCell>
                       {classSubjects.map((s) => (
                         <TableCell key={s}>
-                          {p.subjectVal[s] ?? "—"}
+                          {p.subjectVal[s] != null
+                            ? `${p.subjectVal[s]} / ${p.examFull[s] ?? "—"}`
+                            : "—"}
                         </TableCell>
                       ))}
                       <TableCell className="font-semibold">
-                        {p.total ?? "—"}
+                        {p.total != null ? `${p.total} / ${p.totalFull}` : "—"}
                       </TableCell>
                       <TableCell>
                         {p.rank ? `${p.rank} / ${p.classSize}` : "—"}
