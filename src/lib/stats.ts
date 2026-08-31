@@ -80,3 +80,91 @@ export function competitionRank<T extends { value: number }>(
     return { ...row, rank: i + 1 }
   })
 }
+
+// ===== 偏科预警 / 临界生名单（考试报告页的「学情洞察」） =====
+
+/** 单科与个人平均得分率的偏离：负值 = 弱科，正值 = 强科 */
+export interface SubjectDeviation {
+  subject: string
+  /** 该科得分率（0~1） */
+  rate: number
+  /** 得分率 − 个人各科平均得分率 */
+  deviation: number
+}
+
+export interface ImbalanceRow {
+  studentId: string
+  /** 偏科（弱）科目，按偏离从大到小 */
+  weak: SubjectDeviation[]
+  /** 优势（强）科目，按偏离从大到小 */
+  strong: SubjectDeviation[]
+}
+
+/**
+ * 偏科预警：单科得分率与该生各科平均得分率差值超过阈值（默认 15 个百分点）
+ * 即计入弱科/强科；只有一科成绩的学生不参与（无从比较）。
+ * 输入 rate = 分数 / 满分（缺考科目不传即可）。
+ */
+export function subjectImbalance(
+  rates: { studentId: string; subject: string; rate: number }[],
+  threshold = 0.15
+): ImbalanceRow[] {
+  const byStudent = new Map<string, { subject: string; rate: number }[]>()
+  for (const r of rates) {
+    const list = byStudent.get(r.studentId) ?? []
+    list.push({ subject: r.subject, rate: r.rate })
+    byStudent.set(r.studentId, list)
+  }
+
+  const result: ImbalanceRow[] = []
+  for (const [studentId, list] of byStudent) {
+    if (list.length < 2) continue
+    const avg = list.reduce((s, x) => s + x.rate, 0) / list.length
+    const devs: SubjectDeviation[] = list.map((x) => ({
+      subject: x.subject,
+      rate: x.rate,
+      deviation: x.rate - avg,
+    }))
+    const weak = devs
+      .filter((d) => d.deviation <= -threshold)
+      .sort((a, b) => a.deviation - b.deviation)
+    const strong = devs
+      .filter((d) => d.deviation >= threshold)
+      .sort((a, b) => b.deviation - a.deviation)
+    if (weak.length > 0 || strong.length > 0) {
+      result.push({ studentId, weak, strong })
+    }
+  }
+  // 弱科越多、偏离越大的学生排前面
+  return result.sort(
+    (a, b) =>
+      b.weak.length - a.weak.length ||
+      (a.weak[0]?.deviation ?? 0) - (b.weak[0]?.deviation ?? 0)
+  )
+}
+
+/**
+ * 临界生：分数距及格线 / 优秀线 margin 分以内（且未达线）的学生，
+ * 即「再努力一点就能上一档」的目标群体。
+ */
+export function borderlineStudents(
+  scores: { studentId: string; name: string; score: number }[],
+  fullScore: number,
+  margin = 10
+): {
+  pass: { studentId: string; name: string; score: number }[]
+  excellent: { studentId: string; name: string; score: number }[]
+} {
+  const passLine = fullScore * PASS_THRESHOLD
+  const excellentLine = fullScore * EXCELLENT_THRESHOLD
+  const inRange = (line: number) => (r: { score: number }) =>
+    r.score < line && r.score >= line - margin
+  const sortDesc = (
+    a: { score: number },
+    b: { score: number }
+  ) => b.score - a.score
+  return {
+    pass: scores.filter(inRange(passLine)).sort(sortDesc),
+    excellent: scores.filter(inRange(excellentLine)).sort(sortDesc),
+  }
+}

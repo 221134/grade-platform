@@ -16,6 +16,7 @@ import { SimpleBarChart } from "@/components/charts"
 import { StatCard } from "@/components/stat-card"
 import { ExamActions } from "@/components/exam-actions"
 import { AiCommentCard } from "@/components/ai-comment-card"
+import { ExamInsights } from "@/components/exam-insights"
 import { getClassById, getExams, getScoresForExams, getStudents } from "@/lib/supabase/data"
 import { analyzeExam, findAbsences } from "@/lib/analysis"
 import {
@@ -224,6 +225,17 @@ export default async function ExamReportPage({
           </CardContent>
         </Card>
       </div>
+
+      <ExamInsights
+        students={students.map((s) => ({ id: s.id, name: s.name, no: s.student_no }))}
+        subjects={subjects}
+        subjectFull={subjectFull}
+        scores={scores.map((s) => ({
+          studentId: s.student_id,
+          subject: s.subject,
+          score: Number(s.score),
+        }))}
+      />
 
       <AiCommentCard classId={classRow.id} examId={exam.id} />
 
