@@ -15,6 +15,7 @@ import {
 import { SimpleBarChart } from "@/components/charts"
 import { StatCard } from "@/components/stat-card"
 import { ExamActions } from "@/components/exam-actions"
+import { AiCommentCard } from "@/components/ai-comment-card"
 import { getClassById, getExams, getScoresForExams, getStudents } from "@/lib/supabase/data"
 import { analyzeExam } from "@/lib/analysis"
 import {
@@ -199,6 +200,8 @@ export default async function ExamReportPage({
           </CardContent>
         </Card>
       </div>
+
+      <AiCommentCard classId={classRow.id} examId={exam.id} />
 
       <Card>
         <CardHeader>
