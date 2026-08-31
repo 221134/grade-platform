@@ -53,6 +53,14 @@ function guessSubjectName(header: string): string {
   return header.trim().replace(/(分数|成绩|分)$/, "") || header.trim()
 }
 
+// 新高考常见科目满分默认值（语数外 150，选考/其余 100，文理综 300）
+function guessFullScore(subjectName: string): number {
+  const s = subjectName.trim()
+  if (/(语文|数学|英语|外语|日语|俄语|法语|德语|西班牙语)/.test(s)) return 150
+  if (/(文综|理综|综合)/.test(s)) return 300
+  return 100
+}
+
 export default function ImportPage() {
   const { id: classId } = useParams<{ id: string }>()
   const router = useRouter()
@@ -92,7 +100,7 @@ export default function ImportPage() {
           header: h,
           type: guessType(h),
           subjectName: guessSubjectName(h),
-          fullScore: 100,
+          fullScore: guessFullScore(guessSubjectName(h)),
         }))
       )
       setFileName(file.name)
@@ -374,9 +382,21 @@ export default function ImportPage() {
                           className="w-36"
                           value={c.subjectName}
                           placeholder="科目名"
-                          onChange={(e) =>
-                            updateCol(c.idx, { subjectName: e.target.value })
-                          }
+                          onChange={(e) => {
+                            const newName = e.target.value
+                            // 满分还停留在旧科目默认值时，跟随新科目名联动；手动改过则不覆盖
+                            const followDefault =
+                              c.fullScore === guessFullScore(c.subjectName)
+                            updateCol(
+                              c.idx,
+                              followDefault
+                                ? {
+                                    subjectName: newName,
+                                    fullScore: guessFullScore(newName),
+                                  }
+                                : { subjectName: newName }
+                            )
+                          }}
                         />
                         <Input
                           className="w-24"
