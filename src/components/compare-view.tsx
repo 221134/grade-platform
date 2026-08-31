@@ -2,7 +2,13 @@
 
 import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import {
   Table,
   TableBody,
@@ -28,6 +34,7 @@ interface StudentLite {
 export interface CompareData {
   exams: ExamLite[]
   subjects: string[]
+  subjectFull: Record<string, number> // 科目 -> 满分
   subjectMeans: Record<string, number[]> // examId -> 每科均分（与 subjects 顺序对应）
   totals: Record<string, Record<string, number>> // examId -> studentId -> 总分
   totalMeans: Record<string, number> // examId -> 班级总分均分
@@ -37,6 +44,7 @@ export interface CompareData {
 export function CompareView({
   exams,
   subjects,
+  subjectFull,
   subjectMeans,
   totals,
   totalMeans,
@@ -101,6 +109,11 @@ export function CompareView({
             <Card>
               <CardHeader>
                 <CardTitle>各科均分对比</CardTitle>
+                <CardDescription>
+                  {subjects
+                    .map((s) => `${s} 满分 ${subjectFull[s] ?? "—"}`)
+                    .join("　")}
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <GroupedBarChart
