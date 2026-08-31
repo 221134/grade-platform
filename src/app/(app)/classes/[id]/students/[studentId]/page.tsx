@@ -162,7 +162,7 @@ export default async function StudentProfilePage({
                       <TableCell className="font-medium">
                         {p.exam.title}
                       </TableCell>
-                      <TableCell className="whitespace-nowrap text-muted-foreground">
+                      <TableCell className="whitespace-nowrap">
                         {p.exam.exam_date ?? "—"}
                       </TableCell>
                       {classSubjects.map((s) => (
