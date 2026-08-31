@@ -64,31 +64,54 @@ export async function generateExamComment(
   const baseUrl = (process.env.AI_BASE_URL || "https://open.bigmodel.cn/api/paas/v4").replace(/\/+$/, "")
   const model = process.env.AI_MODEL || "glm-4-flash"
 
-  const res = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.6,
-      max_tokens: 1024,
-      messages: [
-        { role: "user", content: buildCommentPrompt(summary) },
-      ],
-    }),
+  const payload = JSON.stringify({
+    model,
+    // 注意：kimi-k2.6 等推理模型只接受默认 temperature，这里不显式传参
+    // max_tokens 给足空间：思考型模型会先输出 reasoning，配额太小会导致正文为空
+    max_tokens: 4096,
+    messages: [
+      { role: "user", content: buildCommentPrompt(summary) },
+    ],
   })
-  if (!res.ok) {
-    const detail = (await res.text()).slice(0, 300)
-    throw new Error(`AI 服务返回错误（${res.status}）：${detail}`)
+
+  let lastError: Error = new Error("生成失败，请稍后重试")
+  // 429/5xx 多为服务商限流或引擎过载（Kimi 常见），指数退避自动重试
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) {
+      await new Promise((r) => setTimeout(r, attempt * 3000))
+    }
+    const res = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: payload,
+    })
+    if (!res.ok) {
+      const detail = (await res.text()).slice(0, 300)
+      lastError = new Error(`AI 服务返回错误（${res.status}）：${detail}`)
+      if (res.status === 429 || res.status >= 500) continue
+      throw lastError
+    }
+    const data = (await res.json()) as {
+      choices?: {
+        message?: { content?: unknown; reasoning_content?: unknown }
+      }[]
+    }
+    const msg = data.choices?.[0]?.message
+    const content =
+      typeof msg?.content === "string" ? msg.content.trim() : ""
+    // 思考型模型在 max_tokens 耗尽时正文可能为空，退回思考内容
+    const reasoning =
+      typeof msg?.reasoning_content === "string"
+        ? msg.reasoning_content.trim()
+        : ""
+    const finalText = content || reasoning
+    if (!finalText) {
+      throw new Error("AI 未返回有效内容，请稍后重试")
+    }
+    return finalText
   }
-  const data = (await res.json()) as {
-    choices?: { message?: { content?: unknown } }[]
-  }
-  const content = data.choices?.[0]?.message?.content
-  if (typeof content !== "string" || !content.trim()) {
-    throw new Error("AI 未返回有效内容，请稍后重试")
-  }
-  return content.trim()
+  throw lastError
 }

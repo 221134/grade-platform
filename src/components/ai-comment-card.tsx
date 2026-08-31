@@ -65,7 +65,7 @@ export function AiCommentCard({
         {loading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
-            正在生成，约需 10~30 秒…
+            正在生成，思考型模型约需 30~90 秒，请稍候…
           </div>
         ) : (
           <>
