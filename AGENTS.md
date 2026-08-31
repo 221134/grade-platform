@@ -18,8 +18,9 @@
 ## 架构约定
 
 - 页面放 `src/app`，通用组件放 `src/components`，成绩模块业务放 `src/modules/grade`
-- `src/lib/importer`：文件解析、列映射、校验——纯函数层，不依赖数据库和 UI
+- 文件解析、列映射、校验目前写在导入页 `src/app/(app)/classes/[id]/import/page.tsx` 内；做二期「通用表格分析」时再抽取为 `src/lib/importer` 纯函数层（见 PRD §9）
 - `src/lib/stats`：统计/对比计算——纯函数，输入数值列与配置，输出指标对象
+- AI 点评调用在 `src/lib/ai.ts`（仅服务端使用，密钥走环境变量）
 - `scores` 表用长表格式（一行=一个学生一次考试一科），不按科目建列
 - 统计指标口径以 PRD §7 为准（及格线=满分×60%，优秀线=满分×85%，同分竞赛排名法）
 
