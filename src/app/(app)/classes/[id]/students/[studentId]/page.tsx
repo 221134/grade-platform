@@ -58,9 +58,13 @@ export default async function StudentProfilePage({
       )
       subjectVal[s] = row ? Number(row.score) : null
     }
+    // 该生是否参加了这次考试（有任何一科成绩行）；
+    // 参加了但某科无成绩 = 该科缺考，整场无成绩则可能是入班前的考试，仍显示 —
+    const participated = examScores.some((x) => x.student_id === studentId)
     return {
       exam,
       subjectVal,
+      participated,
       // 这次考试自己设置的各科满分（不同考试满分可能不同）
       examFull: analysis.subjectFull,
       totalFull: Object.values(analysis.subjectFull).reduce(
@@ -169,7 +173,9 @@ export default async function StudentProfilePage({
                         <TableCell key={s}>
                           {p.subjectVal[s] != null
                             ? `${p.subjectVal[s]} / ${p.examFull[s] ?? "—"}`
-                            : "—"}
+                            : p.participated
+                              ? "缺考"
+                              : "—"}
                         </TableCell>
                       ))}
                       <TableCell className="font-semibold">

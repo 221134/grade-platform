@@ -3,7 +3,7 @@ import { notFound } from "next/navigation"
 import { ArrowLeft, Download } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Table,
   TableBody,
@@ -17,7 +17,7 @@ import { StatCard } from "@/components/stat-card"
 import { ExamActions } from "@/components/exam-actions"
 import { AiCommentCard } from "@/components/ai-comment-card"
 import { getClassById, getExams, getScoresForExams, getStudents } from "@/lib/supabase/data"
-import { analyzeExam } from "@/lib/analysis"
+import { analyzeExam, findAbsences } from "@/lib/analysis"
 import {
   bandDistribution,
   basicStats,
@@ -44,6 +44,11 @@ export default async function ExamReportPage({
   const scores = await getScoresForExams([examId])
   const analysis = analyzeExam(scores)
   const { subjects, subjectFull, subjectScores, studentTotals } = analysis
+  // 缺考判定（空白成绩不写库，名单内无该科成绩行即缺考）
+  const absence = findAbsences(
+    scores,
+    students.map((s) => s.id)
+  )
 
   // 无成绩时给出空提示
   if (subjects.length === 0) {
@@ -73,13 +78,19 @@ export default async function ExamReportPage({
   const totalRate = rateStats(totals, totalFull)
 
   const studentById = new Map(students.map((s) => [s.id, s]))
+  const scoreByKey = new Map(
+    scores.map((s) => [`${s.student_id}|${s.subject}`, Number(s.score)])
+  )
+  // 只有参加考试的学生参与排名；整场缺考的单独列在表尾
   const ranked = competitionRank(
-    students.map((st) => ({
-      id: st.id,
-      name: st.name,
-      no: st.student_no,
-      value: studentTotals[st.id] ?? 0,
-    }))
+    students
+      .filter((st) => absence.participants.has(st.id))
+      .map((st) => ({
+        id: st.id,
+        name: st.name,
+        no: st.student_no,
+        value: studentTotals[st.id] ?? 0,
+      }))
   )
 
   return (
@@ -117,7 +128,15 @@ export default async function ExamReportPage({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-4">
-        <StatCard title="参考人数" value={String(totalStats.count)} />
+        <StatCard
+          title="参考人数"
+          value={String(absence.participants.size)}
+          hint={
+            absence.fullAbsentees.length > 0
+              ? `缺考 ${absence.fullAbsentees.length} 人`
+              : undefined
+          }
+        />
         <StatCard title="总分均分" value={totalStats.mean.toFixed(1)} />
         <StatCard title="总分中位数" value={totalStats.median.toFixed(1)} />
         <StatCard title="总分最高分" value={String(totalStats.max)} />
@@ -139,6 +158,7 @@ export default async function ExamReportPage({
                 <TableHead>最低分</TableHead>
                 <TableHead>及格率</TableHead>
                 <TableHead>优秀率</TableHead>
+                <TableHead>缺考</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -152,6 +172,9 @@ export default async function ExamReportPage({
                   <TableCell>{row.min}</TableCell>
                   <TableCell>{(row.passRate * 100).toFixed(0)}%</TableCell>
                   <TableCell>{(row.excellentRate * 100).toFixed(0)}%</TableCell>
+                  <TableCell>
+                    {absence.absentBySubject[row.name]?.length ?? 0}
+                  </TableCell>
                 </TableRow>
               ))}
               <TableRow className="bg-muted/50 font-medium">
@@ -165,6 +188,7 @@ export default async function ExamReportPage({
                 <TableCell>
                   {(totalRate.excellentRate * 100).toFixed(0)}%
                 </TableCell>
+                <TableCell>{absence.fullAbsentees.length}</TableCell>
               </TableRow>
             </TableBody>
           </Table>
@@ -206,6 +230,9 @@ export default async function ExamReportPage({
       <Card>
         <CardHeader>
           <CardTitle>成绩排名（按总分）</CardTitle>
+          <CardDescription>
+            空白成绩按缺考处理，不计入该科统计与排名
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
@@ -237,15 +264,38 @@ export default async function ExamReportPage({
                     <TableCell className="text-muted-foreground">
                       {st?.student_no ?? "—"}
                     </TableCell>
-                    {subjects.map((s) => (
-                      <TableCell key={s}>
-                        {scores
-                          .filter((x) => x.student_id === row.id && x.subject === s)
-                          .map((x) => x.score)
-                          .join("") || "—"}
-                      </TableCell>
-                    ))}
+                    {subjects.map((s) => {
+                      const score = scoreByKey.get(`${row.id}|${s}`)
+                      return (
+                        <TableCell key={s}>
+                          {score != null ? (
+                            score
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className="border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400"
+                            >
+                              缺考
+                            </Badge>
+                          )}
+                        </TableCell>
+                      )
+                    })}
                     <TableCell className="font-semibold">{row.value}</TableCell>
+                  </TableRow>
+                )
+              })}
+              {absence.fullAbsentees.map((sid) => {
+                const st = studentById.get(sid)
+                return (
+                  <TableRow key={sid} className="text-muted-foreground">
+                    <TableCell>—</TableCell>
+                    <TableCell>{st?.name ?? "未知"}</TableCell>
+                    <TableCell>{st?.student_no ?? "—"}</TableCell>
+                    {subjects.map((s) => (
+                      <TableCell key={s}>缺考</TableCell>
+                    ))}
+                    <TableCell>缺考</TableCell>
                   </TableRow>
                 )
               })}

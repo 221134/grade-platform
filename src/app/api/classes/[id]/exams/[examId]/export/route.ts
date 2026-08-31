@@ -6,7 +6,7 @@ import {
   getScoresForExams,
   getStudents,
 } from "@/lib/supabase/data"
-import { analyzeExam } from "@/lib/analysis"
+import { analyzeExam, findAbsences } from "@/lib/analysis"
 import { basicStats, competitionRank, rateStats } from "@/lib/stats"
 
 export const dynamic = "force-dynamic"
@@ -38,14 +38,22 @@ export async function GET(
     return new NextResponse("该考试还没有成绩数据", { status: 400 })
   }
 
-  // Sheet1：成绩明细（按总分排名）
+  // 缺考判定：名单内某科无成绩行即缺考
+  const absence = findAbsences(
+    scores,
+    students.map((s) => s.id)
+  )
+
+  // Sheet1：成绩明细（按总分排名；整场缺考的排在表尾，不占名次）
   const ranked = competitionRank(
-    students.map((st) => ({
-      id: st.id,
-      name: st.name,
-      no: st.student_no,
-      value: studentTotals[st.id] ?? 0,
-    }))
+    students
+      .filter((st) => absence.participants.has(st.id))
+      .map((st) => ({
+        id: st.id,
+        name: st.name,
+        no: st.student_no,
+        value: studentTotals[st.id] ?? 0,
+      }))
   )
   const detail: (string | number)[][] = [
     ["排名", "学号", "姓名", ...subjects, "总分"],
@@ -57,15 +65,25 @@ export async function GET(
         const row = scores.find(
           (x) => x.student_id === r.id && x.subject === s
         )
-        return row ? Number(row.score) : ""
+        return row ? Number(row.score) : "缺考"
       }),
       r.value,
     ]),
+    ...absence.fullAbsentees.map((sid) => {
+      const st = students.find((x) => x.id === sid)
+      return [
+        "缺考",
+        st?.student_no ?? "",
+        st?.name ?? "",
+        ...subjects.map(() => "缺考"),
+        "缺考",
+      ] as (string | number)[]
+    }),
   ]
 
   // Sheet2：统计指标
   const stats: (string | number)[][] = [
-    ["科目", "满分", "均分", "中位数", "最高分", "最低分", "及格率", "优秀率"],
+    ["科目", "满分", "均分", "中位数", "最高分", "最低分", "及格率", "优秀率", "缺考人数"],
     ...subjects.map((s) => {
       const vals = subjectScores[s] ?? []
       const st = basicStats(vals)
@@ -79,6 +97,7 @@ export async function GET(
         st.min,
         `${(rate.passRate * 100).toFixed(0)}%`,
         `${(rate.excellentRate * 100).toFixed(0)}%`,
+        absence.absentBySubject[s]?.length ?? 0,
       ]
     }),
   ]

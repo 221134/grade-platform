@@ -8,7 +8,7 @@ import * as XLSX from "xlsx"
 import { createClient } from "@/lib/supabase/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -419,6 +419,9 @@ export default function ImportPage() {
           <Card>
             <CardHeader>
               <CardTitle>数据预览（前 5 行）</CardTitle>
+              <CardDescription>
+                空白单元格按缺考处理，不计入统计与排名
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <Table>
@@ -512,6 +515,9 @@ export default function ImportPage() {
                 </p>
               </>
             )}
+            <p className="text-sm text-muted-foreground">
+              空白单元格按缺考处理：不写入成绩，不计入统计与排名。
+            </p>
             {error && (
               <p className="text-sm text-red-600" role="alert">
                 {error}
