@@ -1,9 +1,17 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { BarChart3, LayoutDashboard, LogOut, Menu, Users } from "lucide-react"
+import {
+  BarChart3,
+  ChevronRight,
+  FileText,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Users,
+} from "lucide-react"
 import type { User } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -15,7 +23,9 @@ import {
 } from "@/components/ui/sheet"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { cn } from "@/lib/utils"
-import type { ClassRow } from "@/lib/supabase/data"
+import type { ClassRow, ExamRow } from "@/lib/supabase/data"
+
+type ClassWithExams = ClassRow & { exams: ExamRow[] }
 
 export function AppShell({
   user,
@@ -23,22 +33,37 @@ export function AppShell({
   children,
 }: {
   user: User
-  classes: ClassRow[]
+  classes: ClassWithExams[]
   children: React.ReactNode
 }) {
   const pathname = usePathname()
   const router = useRouter()
   const [loggingOut, setLoggingOut] = useState(false)
   const [navOpen, setNavOpen] = useState(false)
+  // 展开的班级（可同时展开多个）
+  const [openClassIds, setOpenClassIds] = useState<Set<string>>(new Set())
 
-  const nav = [
-    { href: "/", label: "工作台", icon: LayoutDashboard },
-    ...classes.map((c) => ({
-      href: `/classes/${c.id}`,
-      label: c.name,
-      icon: Users,
-    })),
-  ]
+  const activeClassId = classes.find(
+    (c) => pathname === `/classes/${c.id}` || pathname.startsWith(`/classes/${c.id}/`)
+  )?.id
+
+  // 进入某个班级的页面时自动展开该班
+  useEffect(() => {
+    if (activeClassId) {
+      setOpenClassIds((prev) =>
+        prev.has(activeClassId) ? prev : new Set(prev).add(activeClassId)
+      )
+    }
+  }, [activeClassId])
+
+  function toggleClass(id: string) {
+    setOpenClassIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
   async function handleLogout() {
     setLoggingOut(true)
@@ -61,26 +86,103 @@ export function AppShell({
         成绩分析平台
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-        {nav.map(({ href, label, icon: Icon }) => {
-          const active =
-            pathname === href || (href !== "/" && pathname.startsWith(href))
-          return (
-            <Link
-              key={href}
-              href={href}
-              onClick={onNavigate}
-              className={cn(
-                "flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
-                active
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              )}
-            >
-              <Icon className="size-4" />
-              {label}
-            </Link>
-          )
-        })}
+        <Link
+          href="/"
+          onClick={onNavigate}
+          className={cn(
+            "flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
+            pathname === "/"
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          )}
+        >
+          <LayoutDashboard className="size-4" />
+          工作台
+        </Link>
+
+        {/* 班级区域 */}
+        <div className="space-y-1 pt-5">
+          {classes.map((c) => {
+            const active =
+              pathname === `/classes/${c.id}` ||
+              pathname.startsWith(`/classes/${c.id}/`)
+            const expanded = openClassIds.has(c.id)
+            return (
+              <div key={c.id}>
+                <div
+                  className={cn(
+                    "flex items-center rounded-md transition-colors",
+                    active
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  <Link
+                    href={`/classes/${c.id}`}
+                    onClick={onNavigate}
+                    className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-sm"
+                  >
+                    <Users className="size-4 shrink-0" />
+                    <span className="truncate" title={c.name}>
+                      {c.name}
+                    </span>
+                  </Link>
+                  <button
+                    type="button"
+                    aria-label={
+                      expanded ? `收起 ${c.name} 的考试` : `展开 ${c.name} 的考试`
+                    }
+                    onClick={() => toggleClass(c.id)}
+                    className="mr-1 rounded p-1.5 hover:bg-black/10"
+                  >
+                    <ChevronRight
+                      className={cn(
+                        "size-4 transition-transform",
+                        expanded && "rotate-90"
+                      )}
+                    />
+                  </button>
+                </div>
+
+                {expanded && (
+                  <div className="ml-6 mt-0.5 space-y-0.5 border-l pl-2">
+                    {[...c.exams].reverse().map((e) => {
+                      const examActive =
+                        pathname === `/classes/${c.id}/exams/${e.id}`
+                      return (
+                        <Link
+                          key={e.id}
+                          href={`/classes/${c.id}/exams/${e.id}`}
+                          onClick={onNavigate}
+                          title={e.title}
+                          className={cn(
+                            "flex items-center gap-2 rounded-md px-3 py-1.5 text-sm transition-colors",
+                            examActive
+                              ? "bg-primary/10 font-medium text-primary"
+                              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                          )}
+                        >
+                          <FileText className="size-3.5 shrink-0" />
+                          <span className="truncate">{e.title}</span>
+                        </Link>
+                      )
+                    })}
+                    {c.exams.length === 0 && (
+                      <p className="px-3 py-1 text-xs text-muted-foreground">
+                        暂无考试
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+          {classes.length === 0 && (
+            <p className="px-3 py-2 text-xs text-muted-foreground">
+              还没有班级，去工作台创建
+            </p>
+          )}
+        </div>
       </nav>
       <div className="border-t p-3">
         <div className="flex items-center gap-2 rounded-md px-2 py-1.5">
