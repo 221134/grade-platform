@@ -99,9 +99,11 @@ export default async function ExamReportPage({
             考试日期：{exam.exam_date ?? "—"}
           </p>
         </div>
-        <Button variant="outline" disabled title="后续版本开放">
-          <Download className="size-4" />
-          导出报告
+        <Button asChild variant="outline">
+          <a href={`/api/classes/${classRow.id}/exams/${exam.id}/export`}>
+            <Download className="size-4" />
+            导出报告
+          </a>
         </Button>
       </div>
 
@@ -213,7 +215,14 @@ export default async function ExamReportPage({
                 return (
                   <TableRow key={row.id}>
                     <TableCell className="font-medium">{row.rank}</TableCell>
-                    <TableCell>{st?.name ?? "未知"}</TableCell>
+                    <TableCell>
+                      <Link
+                        href={`/classes/${classRow.id}/students/${row.id}`}
+                        className="hover:text-primary hover:underline"
+                      >
+                        {st?.name ?? "未知"}
+                      </Link>
+                    </TableCell>
                     <TableCell className="text-muted-foreground">
                       {st?.student_no ?? "—"}
                     </TableCell>

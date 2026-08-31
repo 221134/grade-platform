@@ -154,9 +154,14 @@ export default async function ClassPage({
                         <TableCell className="text-muted-foreground">
                           {student.student_no}
                         </TableCell>
-                        <TableCell className="font-medium">
+                      <TableCell className="font-medium">
+                        <Link
+                          href={`/classes/${classRow.id}/students/${student.id}`}
+                          className="hover:text-primary hover:underline"
+                        >
                           {student.name}
-                        </TableCell>
+                        </Link>
+                      </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
