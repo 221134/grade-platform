@@ -216,8 +216,8 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh">
-      {/* 移动端顶栏：汉堡菜单 + 标题 */}
-      <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-background px-3 md:hidden">
+      {/* 移动端顶栏：汉堡菜单 + 标题（打印时隐藏） */}
+      <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-background px-3 md:hidden print:hidden">
         <Sheet open={navOpen} onOpenChange={setNavOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon" aria-label="打开导航菜单">
@@ -236,11 +236,11 @@ export function AppShell({
       </header>
 
       <div className="flex">
-        {/* 桌面端侧边栏 */}
-        <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-card md:flex">
+        {/* 桌面端侧边栏（打印时隐藏） */}
+        <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-card md:flex print:hidden">
           {navContent()}
         </aside>
-        <main className="min-w-0 flex-1 p-4 md:p-6 md:pt-8 lg:p-8">
+        <main className="min-w-0 flex-1 p-4 md:p-6 md:pt-8 lg:p-8 print:p-0">
           {children}
         </main>
       </div>

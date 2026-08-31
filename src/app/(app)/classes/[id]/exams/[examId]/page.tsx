@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowLeft, Download } from "lucide-react"
+import { ArrowLeft, Download, Printer } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -119,6 +119,12 @@ export default async function ExamReportPage({
             examId={exam.id}
             title={exam.title}
           />
+          <Button asChild variant="outline">
+            <Link href={`/classes/${classRow.id}/exams/${exam.id}/print`}>
+              <Printer className="size-4" />
+              打印成绩单
+            </Link>
+          </Button>
           <Button asChild variant="outline">
             <a href={`/api/classes/${classRow.id}/exams/${exam.id}/export`}>
               <Download className="size-4" />

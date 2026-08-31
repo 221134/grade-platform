@@ -128,3 +128,11 @@
     @apply font-sans;
   }
 }
+
+/* 打印视图：A4 纸型与页边距（个人成绩单等） */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+}
